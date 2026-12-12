@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2E7D5B">
+<title>MindGut</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--g:#2E7D5B;--gd:#1F5C42;--gl:#E3F2EA;--b:#4A90A4;--bl:#E6F1F5;--bg:#F6FAF8;--card:#fff;--tx:#1D2B26;--mu:#5E6F68;--ln:#DCE7E1;--warn:#B3261E;--r:16px;
+--m1:#E57373;--m2:#FFB74D;--m3:#FFF176;--m4:#AED581;--m5:#4DB6AC}
+@media(prefers-color-scheme:dark){:root{--bg:#10201A;--card:#182B24;--tx:#E6F0EB;--mu:#9DB2A8;--ln:#274035;--gl:#1E3B2F;--bl:#1B3340}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+#app{max-width:560px;margin:0 auto;min-height:100vh;padding:16px 16px 96px}
+h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.15rem;margin:1.2em 0 .5em}h3{font-size:1rem;margin:.2em 0}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:var(--r);padding:14px;margin:10px 0}
+.mu{color:var(--mu);font-size:.9rem}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 16px;background:var(--g);color:#fff;min-height:44px}
+button.sec{background:var(--gl);color:var(--gd)}button.out{background:transparent;border:1px solid var(--ln);color:var(--tx)}button.danger{background:var(--warn)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.chip:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+input,select,textarea{font:inherit;width:100%;padding:10px;border-radius:12px;border:1px solid var(--ln);background:var(--card);color:var(--tx);min-height:44px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+.chip{display:inline-block;padding:8px 12px;border-radius:99px;border:1px solid var(--ln);background:var(--card);cursor:pointer;margin:3px;user-select:none;min-height:36px}
+.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.scale{display:flex;gap:6px}.scale button{flex:1;background:var(--card);color:var(--tx);border:1px solid var(--ln);font-size:1.4rem;padding:6px}
+.scale button.on{border:2px solid var(--g);background:var(--gl)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--ln);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav div{display:flex;max-width:560px;width:100%}nav button{flex:1;background:none;color:var(--mu);border-radius:0;font-size:.75rem;padding:8px 2px}
+nav button.on{color:var(--g);font-weight:700}nav span{display:block;font-size:1.3rem}
+.sos{position:fixed;top:10px;right:10px;background:var(--warn);padding:6px 14px;min-height:36px;z-index:5}
+.disc{font-size:.8rem;color:var(--mu);border-top:1px solid var(--ln);margin-top:20px;padding-top:10px}
+.bar{height:10px;border-radius:9px;background:var(--ln);overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.chat{max-height:48vh;overflow:auto}.msg{padding:10px 12px;border-radius:14px;margin:6px 0;max-width:88%;white-space:pre-wrap}
+.me{background:var(--g);color:#fff;margin-left:auto}.ai{background:var(--bl)}
+.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.heat div{aspect-ratio:1;border-radius:6px;background:var(--ln);font-size:.65rem;display:flex;align-items:center;justify-content:center;color:#222}
+.crisis{border:2px solid var(--warn)}a{color:var(--b)}
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:9}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* ============ Config ============ */
+// URL de tu Web App de Apps Script (termina en /exec). Vacío = coach en modo básico sin IA.
+// También se puede cambiar desde Perfil > Ajustes.
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyrB6fcnwWUWKdKWGbwO9d1yrm20-XJ0xxilOvzkmPrTsSw52i4trnW0rOtwgdWWlkfJA/exec';
+const KEY = 'mindgut_v1';
+const FREE_MSGS = 5;
+const MOODS = ['😞','😕','😐','🙂','😄'];
+const TAGS = {fermentado:'Fermentado/probiótico',fibra:'Fibra (frijol, verdura, avena)',omega3:'Omega-3 (pescado, chía)',frutaverdura:'Fruta/verdura',proteina:'Proteína',ultraprocesado:'Ultraprocesado',azucar:'Azúcar/refresco',cafeina:'Cafeína',alcohol:'Alcohol'};
+const GOALS = ['Mejorar mi ánimo','Tener más energía','Reducir ansiedad/estrés','Mejorar mi digestión','Dormir mejor'];
+const MEALS = ['Desayuno','Comida','Cena','Colación'];
+
+const RECIPES = [
+ {id:1,n:'Chilaquiles verdes con frijol y yogur',t:15,c:'$',tags:['fibra','fermentado'],why:'Fibra del frijol + probiótico del yogur natural: alimentan tu microbiota.',ing:['Totopos horneados','Salsa verde','Frijoles de la olla','Yogur natural sin azúcar','Cebolla y cilantro'],st:['Calienta la salsa y baña los totopos 2 min.','Agrega frijoles y yogur encima.','Termina con cebolla y cilantro.']},
+ {id:2,n:'Avena nocturna con plátano y chía',t:5,c:'$',tags:['fibra','omega3'],why:'Avena y chía aportan fibra y omega-3; el plátano, prebiótico suave.',ing:['½ taza avena','1 taza leche o bebida vegetal','1 cda chía','1 plátano','Canela'],st:['Mezcla avena, leche y chía en un frasco.','Refrigera toda la noche.','Agrega plátano y canela.']},
+ {id:3,n:'Sardinas en tostada con aguacate',t:10,c:'$',tags:['omega3','proteina'],why:'Omega-3 antiinflamatorio y grasas buenas; económico y rápido.',ing:['2 tostadas','1 lata sardina en agua','½ aguacate','Limón','Chile al gusto'],st:['Machaca el aguacate con limón.','Unta en la tostada.','Coloca la sardina y el chile.']},
+ {id:4,n:'Sopa de lentejas con verduras',t:25,c:'$',tags:['fibra','frutaverdura','proteina'],why:'Lentejas: fibra, hierro y magnesio. Buena para energía sostenida.',ing:['1 taza lentejas','Zanahoria','Jitomate','Ajo y cebolla','Caldo o agua'],st:['Sofríe cebolla, ajo y jitomate 3 min.','Agrega lentejas, zanahoria y agua.','Cocina 20 min hasta suavizar.']},
+ {id:5,n:'Ensalada de nopales y jitomate',t:15,c:'$',tags:['fibra','frutaverdura'],why:'Nopal: fibra soluble que favorece el tránsito intestinal.',ing:['2 nopales cocidos','Jitomate','Cebolla','Cilantro','Limón y queso fresco'],st:['Pica todo.','Mezcla con limón y sal.','Agrega queso fresco.']},
+ {id:6,n:'Tinga de champiñones',t:20,c:'$$',tags:['fibra','proteina'],why:'Vegetal, rica en fibra y selenio; sustituye carne procesada.',ing:['300 g champiñones','Chipotle','Jitomate','Cebolla','Tostadas'],st:['Licúa jitomate y chipotle.','Sofríe cebolla y champiñones.','Agrega la salsa 8 min y sirve en tostadas.']},
+ {id:7,n:'Licuado de papaya con yogur',t:5,c:'$',tags:['fermentado','frutaverdura'],why:'Papaya y probiótico: suave para la digestión.',ing:['1 taza papaya','½ taza yogur natural','Agua o leche','Semillas de linaza (opcional)'],st:['Licúa todo 30 s.','Sirve frío.']},
+ {id:8,n:'Pescado a la plancha con ensalada',t:20,c:'$$',tags:['omega3','proteina','frutaverdura'],why:'Omega-3 (si es pescado graso como sierra o atún fresco) y vegetales.',ing:['1 filete de pescado','Limón y ajo','Lechuga y pepino','Aceite de oliva'],st:['Marina con limón y ajo 5 min.','Plancha 4 min por lado.','Sirve con ensalada.']},
+ {id:9,n:'Huevos con espinaca y tortilla de maíz',t:10,c:'$',tags:['proteina','frutaverdura'],why:'Proteína con triptófano y folato de la espinaca.',ing:['2 huevos','Un puño de espinaca','Tortillas de maíz','Salsa'],st:['Saltea la espinaca 1 min.','Agrega los huevos revueltos.','Sirve con tortillas.']},
+ {id:10,n:'Kéfir o yogur con fruta y amaranto',t:3,c:'$',tags:['fermentado','frutaverdura'],why:'Fermentado diario = más diversidad de microbiota.',ing:['1 taza yogur/kéfir natural','Fruta de temporada','1 cda amaranto'],st:['Sirve el yogur.','Agrega fruta y amaranto.']}
+];
+const ACH = [
+ {id:'a1',n:'Primer registro',d:'Guarda tu primer día',ic:'🌱',ok:s=>s.days>=1},
+ {id:'a2',n:'Racha de 3',d:'3 días seguidos',ic:'🔥',ok:s=>s.best>=3},
+ {id:'a3',n:'Racha de 7',d:'7 días seguidos',ic:'🏅',ok:s=>s.best>=7},
+ {id:'a4',n:'Detective intestinal',d:'10 comidas registradas',ic:'🔍',ok:s=>s.meals>=10},
+ {id:'a5',n:'Hidratación',d:'8 vasos en un día',ic:'💧',ok:s=>s.water8},
+ {id:'a6',n:'Probiótico',d:'3 comidas fermentadas',ic:'🥛',ok:s=>s.ferm>=3},
+ {id:'a7',n:'Primera conversación',d:'Habla con el coach',ic:'💬',ok:s=>s.chat>=1},
+ {id:'a8',n:'14 días',d:'14 días registrados',ic:'🌟',ok:s=>s.days>=14}
+];
+const SOS_NUMS = [
+ ['México · Línea de la Vida (24 h, gratis)','800 911 2000','8009112000'],
+ ['México · SAPTEL (24 h)','55 5259 8121','5552598121'],
+ ['México · Emergencias','911','911'],
+ ['EE. UU. · Línea 988 (opción 2 español)','988','988']
+];
+
+/* ============ Estado ============ */
+function blank(){return{profile:null,logs:{},chat:[],coach:{date:'',n:0},ach:[],apiUrl:DEFAULT_API_URL,chatCount:0}}
+let S=load();
+function load(){try{const r=localStorage.getItem(KEY);return r?Object.assign(blank(),JSON.parse(r)):blank()}catch(e){return blank()}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar: almacenamiento lleno o bloqueado')}}
+const $=s=>document.querySelector(s);
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function today(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function addDays(k,n){const [y,m,d]=k.split('-').map(Number);return today(new Date(y,m-1,d+n))}
+function toast(m){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
+function getLog(k){return S.logs[k]||(S.logs[k]={mood:0,energy:0,sleep:0,digestion:0,stress:0,water:0,meals:[]})}
+function logged(l){return l&&(l.mood||l.energy||l.sleep||l.digestion||l.meals.length||l.water)}
+
+/* ============ Estadísticas ============ */
+function pearson(x,y){const n=x.length;if(n<3)return null;const mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n;
+ let nu=0,dx=0,dy=0;for(let i=0;i<n;i++){const a=x[i]-mx,b=y[i]-my;nu+=a*b;dx+=a*a;dy+=b*b}
+ const den=Math.sqrt(dx*dy);return den===0?null:nu/den}
+function streaks(){const ks=Object.keys(S.logs).filter(k=>logged(S.logs[k])).sort();
+ let best=0,run=0,prev=null;for(const k of ks){run=(prev&&addDays(prev,1)===k)?run+1:1;best=Math.max(best,run);prev=k}
+ let cur=0,k=today();if(!logged(S.logs[k]))k=addDays(k,-1);while(logged(S.logs[k])){cur++;k=addDays(k,-1)}
+ return{cur,best,days:ks.length}}
+function stats(){const st=streaks();let meals=0,ferm=0,water8=false;
+ for(const l of Object.values(S.logs)){meals+=l.meals.length;ferm+=l.meals.filter(m=>m.tags.includes('fermentado')).length;if(l.water>=8)water8=true}
+ return{...st,meals,ferm,water8,chat:S.chatCount}}
+function checkAch(){const s=stats();let nw=[];for(const a of ACH){if(!S.ach.includes(a.id)&&a.ok(s)){S.ach.push(a.id);nw.push(a)}}
+ if(nw.length){save();toast('🏆 Logro: '+nw.map(a=>a.n).join(', '))}}
+function foodImpact(){ // promedio de ánimo del día con vs sin cada etiqueta
+ const res=[];for(const t of Object.keys(TAGS)){const w=[],o=[];
+  for(const l of Object.values(S.logs)){if(!l.mood)continue;(l.meals.some(m=>m.tags.includes(t))?w:o).push(l.mood)}
+  if(w.length>=2&&o.length>=2){const a=w.reduce((x,y)=>x+y)/w.length,b=o.reduce((x,y)=>x+y)/o.length;res.push({t,diff:a-b,nw:w.length})}}
+ return res.sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff))}
+function sleepEnergy(){const x=[],y=[];for(const k of Object.keys(S.logs)){const a=S.logs[k],b=S.logs[addDays(k,1)];if(a&&b&&a.sleep&&b.energy){x.push(a.sleep);y.push(b.energy)}}
+ return{r:pearson(x,y),n:x.length}}
+
+/* ============ Render ============ */
+let tab='home',sub=null;
+function render(){const el=$('#app');
+ if(!S.profile){el.innerHTML=onboarding();bindOnb();return}
+ let h='<button class="sos" data-go="sos" aria-label="Ayuda en crisis">🆘 SOS</button>';
+ if(tab==='sos')h+=sosView();else if(tab==='home')h+=home();else if(tab==='log')h+=logView();else if(tab==='coach')h+=coachView();
+ else if(tab==='recipes')h+=recipesView();else h+=profileView();
+ if(tab!=='sos')h+=disc();
+ h+=nav();el.innerHTML=h;bind();
+ if(tab==='coach'){const c=$('#chat');if(c)c.scrollTop=c.scrollHeight}}
+const disc=()=>'<p class="disc">⚕️ MindGut es orientación educativa. <b>Esto no sustituye atención médica profesional.</b> Consulta a un nutricionista, médico o psicólogo para casos específicos.</p>';
+function nav(){const t=[['home','🏠','Inicio'],['log','📝','Registro'],['coach','💬','Coach'],['recipes','🍽️','Recetas'],['me','👤','Perfil']];
+ return '<nav aria-label="Principal"><div>'+t.map(([k,i,l])=>`<button data-go="${k}" class="${tab===k?'on':''}" ${tab===k?'aria-current="page"':''}><span>${i}</span>${l}</button>`).join('')+'</div></nav>'}
+
+/* --- Onboarding --- */
+let ob={name:'',goal:GOALS[0],ok:false};
+function onboarding(){return `<h1>🌿 MindGut</h1><p class="mu">Come mejor. Siente mejor. Vive mejor.</p>
+<div class="card"><label for="nm">¿Cómo te llamas?</label><input id="nm" value="${esc(ob.name)}" autocomplete="given-name" maxlength="40">
+<label for="gl">Tu meta principal</label><select id="gl">${GOALS.map(g=>`<option ${g===ob.goal?'selected':''}>${esc(g)}</option>`).join('')}</select>
+<label class="row" style="font-weight:400"><input type="checkbox" id="ok" style="width:auto;min-height:0" ${ob.ok?'checked':''}> <span>Entiendo que MindGut es educativo y <b>no sustituye atención médica profesional</b>. Mis datos se guardan solo en este dispositivo.</span></label>
+<p><button id="go" style="width:100%">Empezar</button></p></div>
+<p class="mu">🔒 Privacidad: no pedimos correo ni contraseña. Puedes exportar o borrar todo en Perfil.</p>`}
+function bindOnb(){$('#go').onclick=()=>{ob.name=$('#nm').value.trim();ob.goal=$('#gl').value;ob.ok=$('#ok').checked;
+ if(!ob.name)return toast('Escribe tu nombre');if(!ob.ok)return toast('Acepta el aviso para continuar');
+ S.profile={name:ob.name,goal:ob.goal,created:today()};save();render()}}
+
+/* --- Inicio --- */
+function home(){const l=getLog(today()),st=streaks(),hr=new Date().getHours();
+ const g=hr<12?'Buenos días':hr<19?'Buenas tardes':'Buenas noches';
+ const done=[l.mood,l.energy,l.sleep,l.digestion,l.meals.length,l.water].filter(Boolean).length;
+ const wk=[];for(let i=6;i>=0;i--){const k=addDays(today(),-i),m=(S.logs[k]||{}).mood||0;wk.push([k,m])}
+ const tip=tipFor();
+ return `<h1>${g}, ${esc(S.profile.name)} 👋</h1><p class="mu">Meta: ${esc(S.profile.goal)}</p>
+<div class="card"><div class="row sp"><h3>🔥 Racha: ${st.cur} día${st.cur===1?'':'s'}</h3><span class="mu">Mejor: ${st.best}</span></div>
+<p class="mu" style="margin:6px 0">Hoy completaste ${done}/6</p><div class="bar" role="progressbar" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="6"><i style="width:${done/6*100}%"></i></div>
+<p><button data-go="log">${done?'Seguir registrando':'Registrar mi día'}</button></p></div>
+<div class="card"><h3>Ánimo de los últimos 7 días</h3><div class="heat">${wk.map(([k,m])=>`<div style="background:${m?`var(--m${m})`:''}" title="${k}">${m?MOODS[m-1]:''}</div>`).join('')}</div></div>
+<div class="card"><h3>💡 Tip de hoy</h3><p>${esc(tip)}</p></div>`}
+function tipFor(){const l=getLog(today()),tips=['Añade una porción de fibra a tu comida: frijoles, nopales o avena.','Un alimento fermentado al día (yogur natural, kéfir, chucrut) apoya tu microbiota.','Respira 4 s, sostén 4 s, exhala 4 s. Repite 4 veces antes de comer.','Camina 10 minutos después de comer: ayuda a la digestión y al ánimo.','Pescado graso o chía te aportan omega-3 antiinflamatorio.','Intenta acostarte a la misma hora hoy. El sueño regula tu apetito y tu ánimo.'];
+ if(l.water&&l.water<4)return 'Vas en '+l.water+' vasos de agua. Intenta llegar a 6–8 hoy.';
+ const se=sleepEnergy();if(se.r!==null&&se.n>=5&&se.r>0.3)return 'En tus datos, dormir mejor se asocia con más energía al día siguiente. Cuida tu horario de sueño esta noche.';
+ return tips[new Date().getDate()%tips.length]}
+
+/* --- Registro --- */
+let addTags=[];
+function scale(name,val){return `<div class="scale" role="group" aria-label="${name}">${[1,2,3,4,5].map(i=>`<button data-sc="${name}" data-v="${i}" class="${val===i?'on':''}" aria-pressed="${val===i}" aria-label="${i} de 5">${MOODS[i-1]}</button>`).join('')}</div>`}
+function logView(){const l=getLog(today());
+ return `<h1>Registro de hoy</h1>
+<div class="card"><label>Ánimo</label>${scale('mood',l.mood)}<label>Energía</label>${scale('energy',l.energy)}<label>Calidad de sueño (anoche)</label>${scale('sleep',l.sleep)}<label>Digestión</label>${scale('digestion',l.digestion)}<label>Estrés (1 bajo – 5 alto)</label>${scale('stress',l.stress)}</div>
+<div class="card"><div class="row sp"><h3>💧 Agua: ${l.water} vasos</h3><span><button class="sec" data-w="-1" aria-label="Quitar un vaso">−</button> <button class="sec" data-w="1" aria-label="Agregar un vaso">+</button></span></div></div>
+<div class="card"><h3>🍽️ Comidas</h3>${l.meals.map((m,i)=>`<div class="row sp" style="border-bottom:1px solid var(--ln);padding:6px 0"><span><b>${esc(m.type)}:</b> ${esc(m.name)}<br><span class="mu">${m.tags.map(t=>TAGS[t]?esc(TAGS[t]):'').join(' · ')}</span></span><button class="out" data-del="${i}" aria-label="Eliminar comida">✕</button></div>`).join('')||'<p class="mu">Aún no registras comidas.</p>'}
+<label for="mt">Tipo</label><select id="mt">${MEALS.map(x=>`<option>${x}</option>`).join('')}</select>
+<label for="mn">¿Qué comiste?</label><input id="mn" maxlength="80" placeholder="Ej. Chilaquiles con frijoles">
+<label>Etiquetas (opcional, mejoran las correlaciones)</label><div>${Object.entries(TAGS).map(([k,v])=>`<span class="chip ${addTags.includes(k)?'on':''}" tabindex="0" role="button" aria-pressed="${addTags.includes(k)}" data-tag="${k}">${esc(v)}</span>`).join('')}</div>
+<p><button id="addm">Agregar comida</button></p></div>`}
+
+/* --- Coach --- */
+const CRISIS=/(suicid|quitarme la vida|quiero morir|matarme|no quiero vivir|hacerme da[ñn]o|autolesi|cortarme)/i;
+const ED=/(vomit|purg|atrac[oó]n|no comer|dejar de comer|anorexi|bulimi)/i;
+function coachView(){const left=Math.max(0,FREE_MSGS-(S.coach.date===today()?S.coach.n:0));
+ return `<h1>Coach MindGut</h1><p class="mu">${S.apiUrl?'IA conectada (Gemini)':'Modo básico sin IA: conecta tu Apps Script en Perfil para respuestas con IA'} · ${left} mensajes restantes hoy</p>
+<div class="card chat" id="chat" aria-live="polite">${S.chat.length?S.chat.map(m=>`<div class="msg ${m.r==='u'?'me':'ai'}">${esc(m.t)}</div>`).join(''):'<div class="msg ai">¡Hola, '+esc(S.profile.name)+'! Soy tu coach de psiconutrición. Cuéntame cómo te sientes o qué comiste hoy.</div>'}</div>
+<div class="row"><span class="chip" data-q="¿Qué ceno hoy para dormir mejor?">🌙 Cenar para dormir</span><span class="chip" data-q="Me siento ansioso, ¿qué puedo hacer?">😰 Ansiedad</span><span class="chip" data-q="¿Qué desayuno rápido y económico me recomiendas?">🥣 Desayuno</span></div>
+<div class="row" style="margin-top:8px"><input id="ci" maxlength="500" placeholder="Escribe tu mensaje" aria-label="Mensaje" style="flex:1"><button id="cs">Enviar</button></div>
+<p class="mu">Máx. ${FREE_MSGS} mensajes diarios en el plan gratuito.</p>`}
+function ctx(){const l=getLog(today()),moods=Object.keys(S.logs).sort().slice(-7).map(k=>S.logs[k].mood).filter(Boolean);
+ return {nombre:S.profile.name,meta:S.profile.goal,animoPromedio7d:moods.length?(moods.reduce((a,b)=>a+b)/moods.length).toFixed(1):'sin datos',
+ hoy:{animo:l.mood,energia:l.energy,sueno:l.sleep,digestion:l.digestion,estres:l.stress,agua:l.water,comidas:l.meals.map(m=>m.name).slice(0,6)}}}
+function basicReply(q){const n=S.profile.name,s=q.toLowerCase();
+ if(/dorm|sue[ñn]o|cenar|cena/.test(s))return `${n}, para dormir mejor:\n• Cena ligera 2–3 h antes de acostarte: huevo, pescado o frijoles con verdura.\n• Fuentes de triptófano y magnesio: plátano, avena, semillas de calabaza.\n• Evita cafeína después de las 3 pm.\nAlternativa: té de manzanilla y 5 minutos de respiración lenta.\n\nRecuerda que no soy un sustituto de atención médica profesional. ¿Cómo has dormido esta semana?`;
+ if(/ansi|estr[eé]s|nervios/.test(s))return `${n}, para bajar la ansiedad ahora:\n• Respira 4-4-4-4 (inhala, sostén, exhala, sostén) 4 veces.\n• Nombra 5 cosas que ves y 4 que escuchas.\n• Más tarde: fibra y fermentados diarios; limita cafeína y azúcar.\n\nSi la ansiedad es intensa o frecuente, consulta a un profesional. No sustituyo atención médica. ¿Qué la disparó hoy?`;
+ if(/desayun/.test(s))return `${n}, ideas de desayuno rápidas y económicas:\n• Avena nocturna con plátano y chía (5 min).\n• Huevos con espinaca y tortilla.\n• Yogur natural con fruta y amaranto.\nRevisa la pestaña Recetas.\n\nNo sustituyo atención médica profesional. ¿Cuál se acomoda a tu horario?`;
+ const fi=foodImpact()[0];if(fi)return `${n}, vi un patrón en tus registros: los días con «${TAGS[fi.t]}» tu ánimo es ${Math.abs(fi.diff).toFixed(1)} punto(s) ${fi.diff>0?'más alto':'más bajo'} (${fi.nw} días). Es una asociación, no una causa.\n\nNo sustituyo atención médica profesional. ¿Quieres ideas para repetirlo o ajustarlo?`;
+ return `Gracias por contarme, ${n}. Para darte una recomendación personalizada, conecta la IA en Perfil o cuéntame más: ¿cómo dormiste, qué comiste y cómo te sientes de ánimo y energía?\n\nNo sustituyo atención médica profesional.`}
+async function send(q){q=q.trim();if(!q)return;
+ S.chat.push({r:'u',t:q});
+ if(CRISIS.test(q)){S.chat.push({r:'a',t:'Lamento que estés pasando por esto, y me importa que estés a salvo. No estás solo/a. Por favor contacta ahora a una línea de ayuda: en México, Línea de la Vida 800 911 2000 (24 h, gratis) o 911 si estás en peligro inmediato. Si es posible, avisa a alguien de confianza que esté cerca. Abre el botón 🆘 SOS para ver más recursos y ejercicios.'});save();tab='coach';render();return}
+ const d=today();if(S.coach.date!==d)S.coach={date:d,n:0};
+ if(S.coach.n>=FREE_MSGS){S.chat.push({r:'a',t:'Llegaste al límite de mensajes de hoy. Mañana tendrás más. Mientras tanto, revisa Recetas o tu Registro.'});save();render();return}
+ S.coach.n++;S.chatCount++;let reply;
+ if(S.apiUrl){S.chat.push({r:'a',t:'Pensando…'});save();render();
+  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),25000);
+   // text/plain evita el preflight CORS con Apps Script
+   const r=await fetch(S.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'coach',message:q,context:ctx(),history:S.chat.slice(-9,-1).map(m=>({r:m.r,t:m.t}))}),signal:ctl.signal});clearTimeout(to);
+   const j=await r.json();reply=j.ok?j.reply:null;if(!reply)throw new Error(j.error||'sin respuesta')}
+  catch(e){reply=basicReply(q)+'\n\n(No pude conectar con la IA; respondí en modo básico.)'}
+  S.chat.pop()}
+ else reply=ED.test(q)?'Gracias por confiar en mí. Lo que describes puede relacionarse con un trastorno de la conducta alimentaria; lo más importante es hablar con un profesional de salud (médico o psicólogo). Puedo acompañarte con hábitos de bienestar, pero no sustituyo atención profesional. ¿Hay alguien de confianza con quien puedas hablar hoy?':basicReply(q);
+ S.chat.push({r:'a',t:reply});checkAch();save();render()}
+
+/* --- Recetas --- */
+let rf={tag:'',q:''};
+function recipesView(){
+ if(sub){const r=RECIPES.find(x=>x.id===sub);if(r)return `<button class="out" data-go="recipes">← Volver</button><h1>${esc(r.n)}</h1><p class="mu">⏱ ${r.t} min · ${r.c} económico · ${r.tags.map(t=>esc(TAGS[t]||t)).join(' · ')}</p>
+<div class="card"><h3>Por qué funciona</h3><p>${esc(r.why)}</p></div><div class="card"><h3>Ingredientes</h3><ul>${r.ing.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div><div class="card"><h3>Preparación</h3><ol>${r.st.map(i=>`<li>${esc(i)}</li>`).join('')}</ol></div>
+<p class="mu">Ajusta según alergias o indicaciones de tu médico.</p>`}
+ const list=RECIPES.filter(r=>(!rf.tag||r.tags.includes(rf.tag))&&(!rf.q||r.n.toLowerCase().includes(rf.q.toLowerCase())));
+ return `<h1>Recetas LATAM</h1><p class="mu">Rápidas, económicas y pensadas para tu microbiota.</p><input id="rq" placeholder="Buscar receta" aria-label="Buscar receta" value="${esc(rf.q)}">
+<div><span class="chip ${!rf.tag?'on':''}" data-rt="">Todas</span>${['fermentado','fibra','omega3','proteina'].map(t=>`<span class="chip ${rf.tag===t?'on':''}" data-rt="${t}">${esc(TAGS[t].split(' ')[0])}</span>`).join('')}</div>
+${list.map(r=>`<div class="card" data-r="${r.id}" tabindex="0" role="button" style="cursor:pointer"><h3>${esc(r.n)}</h3><p class="mu" style="margin:2px 0">⏱ ${r.t} min · ${r.c}</p><p style="margin:4px 0">${esc(r.why)}</p></div>`).join('')||'<p class="mu">Sin resultados.</p>'}`}
+
+/* --- Perfil / progreso --- */
+function profileView(){const st=stats(),fi=foodImpact(),se=sleepEnergy();
+ return `<h1>Tu progreso</h1>
+<div class="card"><h3>🏆 Logros (${S.ach.length}/${ACH.length})</h3><div class="row">${ACH.map(a=>`<div style="width:46%;opacity:${S.ach.includes(a.id)?1:.4}"><span style="font-size:1.6rem">${a.ic}</span> <b>${esc(a.n)}</b><br><span class="mu">${esc(a.d)}</span></div>`).join('')}</div></div>
+<div class="card"><h3>📊 Correlaciones</h3>
+${se.r!==null?`<p>Sueño → energía del día siguiente: r = ${se.r.toFixed(2)} (${se.n} días). ${se.r>0.3?'Dormir mejor se asocia con más energía.':se.r<-0.3?'Asociación inversa en tus datos.':'Sin asociación clara aún.'}</p>`:'<p class="mu">Registra sueño y energía al menos 3 días seguidos para ver este análisis.</p>'}
+${fi.length?'<ul>'+fi.slice(0,5).map(f=>`<li>Con «${esc(TAGS[f.t])}»: ánimo ${f.diff>=0?'+':''}${f.diff.toFixed(1)} vs. sin él (${f.nw} días)</li>`).join('')+'</ul>':'<p class="mu">Etiqueta tus comidas y registra tu ánimo durante varios días para ver patrones.</p>'}
+<p class="mu">Son asociaciones con pocos datos, no causas ni diagnósticos.</p></div>
+<h2>Ajustes y privacidad</h2>
+<div class="card"><label for="au">URL de tu Apps Script (coach con IA)</label><input id="au" value="${esc(S.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec"><p><button class="sec" id="sau">Guardar URL</button></p>
+<p class="mu">Al usar la IA, tu mensaje y un resumen de tu registro de hoy se envían a tu Apps Script y a Google Gemini. No se envían nombre completo ni correo.</p></div>
+<div class="card"><div class="row"><button class="sec" id="exp">Exportar mis datos</button><button class="sec" id="imp">Importar</button><input type="file" id="impf" accept="application/json" hidden></div>
+<p><button class="danger" id="del">Borrar todos mis datos</button></p></div>${st.days?'':''}`}
+
+/* --- SOS --- */
+let breath=null;
+function sosView(){return `<h1>🆘 Necesito ayuda ahora</h1>
+<div class="card crisis"><p><b>Si estás en peligro inmediato, llama al número de emergencias de tu país.</b></p>
+${SOS_NUMS.map(([n,t,d])=>`<div class="row sp" style="padding:6px 0"><span>${esc(n)}</span><a href="tel:${d}"><button class="danger">📞 ${esc(t)}</button></a></div>`).join('')}
+<p class="mu">¿Otro país? Busca tu línea en <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>. Verifica que los números sigan vigentes.</p></div>
+<div class="card"><h3>Respiración de caja (4-4-4-4)</h3><div id="bx" style="text-align:center;font-size:1.3rem;padding:16px" aria-live="polite">Pulsa iniciar</div><div style="text-align:center"><button id="bs">Iniciar</button></div></div>
+<div class="card"><h3>Anclaje 5-4-3-2-1</h3><ul><li>5 cosas que ves</li><li>4 que puedes tocar</li><li>3 que escuchas</li><li>2 que hueles</li><li>1 que saboreas</li></ul></div>
+<p class="mu">No estás solo/a. Hablar con alguien de confianza ayuda. Esto no sustituye atención médica profesional.</p><button class="out" data-go="home">← Volver</button>`}
+function startBreath(){if(breath){clearInterval(breath);breath=null}
+ const ph=['Inhala','Sostén','Exhala','Sostén'];let t=0;const tick=()=>{const el=$('#bx');if(!el){clearInterval(breath);breath=null;return}el.textContent=ph[Math.floor(t/4)%4]+' · '+(4-t%4);t++};tick();breath=setInterval(tick,1000)}
+
+/* ============ Eventos ============ */
+function bind(){
+ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(breath){clearInterval(breath);breath=null}tab=g==='me'?'me':g;sub=null;render();window.scrollTo(0,0)});
+ document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{const l=getLog(today());l[b.dataset.sc]=+b.dataset.v;save();checkAch();render()});
+ document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const l=getLog(today());l.water=Math.max(0,Math.min(20,l.water+ +b.dataset.w));save();checkAch();render()});
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{getLog(today()).meals.splice(+b.dataset.del,1);save();render()});
+ document.querySelectorAll('[data-tag]').forEach(b=>{const f=()=>{const t=b.dataset.tag;addTags=addTags.includes(t)?addTags.filter(x=>x!==t):[...addTags,t];const nm=$('#mn')?.value,ty=$('#mt')?.value;render();if($('#mn'))$('#mn').value=nm||'';if($('#mt'))$('#mt').value=ty||MEALS[0]};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
+ const am=$('#addm');if(am)am.onclick=()=>{const n=$('#mn').value.trim();if(!n)return toast('Escribe qué comiste');getLog(today()).meals.push({type:$('#mt').value,name:n,tags:addTags.slice()});addTags=[];save();checkAch();render();toast('Comida guardada ✅')};
+ const cs=$('#cs');if(cs){cs.onclick=()=>{const v=$('#ci').value;$('#ci').value='';send(v)};$('#ci').onkeydown=e=>{if(e.key==='Enter')cs.click()}}
+ document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>send(b.dataset.q));
+ document.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{rf.tag=b.dataset.rt;render()});
+ const rq=$('#rq');if(rq)rq.oninput=()=>{rf.q=rq.value;const pos=rq.selectionStart;render();const n=$('#rq');n.focus();n.setSelectionRange(pos,pos)};
+ document.querySelectorAll('[data-r]').forEach(b=>{const f=()=>{sub=+b.dataset.r;render();window.scrollTo(0,0)};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter')f()}});
+ const bs=$('#bs');if(bs)bs.onclick=startBreath;
+ const sau=$('#sau');if(sau)sau.onclick=()=>{const u=$('#au').value.trim();if(u&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return toast('URL no válida (debe terminar en /exec)');S.apiUrl=u;save();toast('Guardado')};
+ const exp=$('#exp');if(exp)exp.onclick=()=>{const b=new Blob([JSON.stringify({...S,apiUrl:undefined},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mindgut-datos-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+ const imp=$('#imp');if(imp){imp.onclick=()=>$('#impf').click();$('#impf').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||typeof d!=='object'||!d.profile||typeof d.logs!=='object')throw 0;if(!confirm('Esto reemplazará tus datos actuales. ¿Continuar?'))return;const apiUrl=S.apiUrl;S=Object.assign(blank(),{profile:d.profile,logs:d.logs||{},chat:Array.isArray(d.chat)?d.chat:[],ach:Array.isArray(d.ach)?d.ach:[],coach:d.coach||{date:'',n:0},chatCount:+d.chatCount||0,apiUrl});save();render();toast('Datos importados')}catch(x){toast('Archivo no válido')}};r.readAsText(f)}}
+ const del=$('#del');if(del)del.onclick=()=>{if(!confirm('Se borrarán TODOS tus registros, chat y perfil de este dispositivo. No se puede deshacer. ¿Continuar?'))return;try{localStorage.removeItem(KEY)}catch(e){}S=blank();ob={name:'',goal:GOALS[0],ok:false};tab='home';render();toast('Datos borrados')}}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script>
+</body>
+</html>
